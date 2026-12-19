@@ -1,0 +1,9 @@
+---
+vm_name: pr13-pmi-deruzh
+image_file: '{{ playbook_dir }}/output/pr13-pmi-deruzh.qcow2'
+runtime_dir: '{{ playbook_dir }}/.runtime'
+vm_disk: '{{ runtime_dir }}/vm.qcow2'
+vm_seed: '{{ runtime_dir }}/seed.iso'
+vm_pidfile: '{{ runtime_dir }}/vm.pid'
+vm_http_port: 8080
+verify_reboot: false

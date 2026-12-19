@@ -1,0 +1,128 @@
+$ ansible-playbook -i inventory/hosts.yml deploy.yml -e verify_reboot=true
+
+PLAY [Create or reuse the QEMU virtual machine] ********************************
+
+TASK [Check that the Packer image exists] **************************************
+ok: [localhost]
+
+TASK [Require the custom image] ************************************************
+ok: [localhost] => {
+    "changed": false,
+    "msg": "All assertions passed"
+}
+
+TASK [Create private runtime directory] ****************************************
+ok: [localhost]
+
+TASK [Generate the instance SSH key] *******************************************
+ok: [localhost]
+
+TASK [Prepare NoCloud metadata] ************************************************
+ok: [localhost]
+
+TASK [Prepare cloud-init user data] ********************************************
+ok: [localhost]
+
+TASK [Create the cloud-init disk] **********************************************
+ok: [localhost]
+
+TASK [Create the writable disk backed by the Packer image] *********************
+ok: [localhost]
+
+TASK [Inspect the backing image] ***********************************************
+ok: [localhost]
+
+TASK [Check the VM uses the expected Packer image] *****************************
+ok: [localhost] => {
+    "changed": false,
+    "msg": "All assertions passed"
+}
+
+TASK [Check the recorded QEMU process] *****************************************
+ok: [localhost]
+
+TASK [Start QEMU if the VM is not already running] *****************************
+skipping: [localhost]
+
+TASK [Show the running VM and its source image] ********************************
+ok: [localhost] => {
+    "msg": [
+        "VM: pr13-pmi-deruzh (PID 12129)",
+        "Backing image: /home/mitar/study/cloud/lab-13/output/pr13-pmi-deruzh.qcow2"
+    ]
+}
+
+PLAY [Activate the application in the VM] **************************************
+
+TASK [Wait for SSH connection] *************************************************
+ok: [pr13-pmi-deruzh]
+
+TASK [Wait for cloud-init] *****************************************************
+ok: [pr13-pmi-deruzh]
+
+TASK [Read the custom image marker] ********************************************
+ok: [pr13-pmi-deruzh]
+
+TASK [Confirm the custom image] ************************************************
+ok: [pr13-pmi-deruzh] => {
+    "changed": false,
+    "msg": "pr13-pmi-deruzh: Dmitrii Deruzhinskii, pmi"
+}
+
+TASK [Enable and start the application and Nginx] ******************************
+ok: [pr13-pmi-deruzh] => (item=status-web)
+ok: [pr13-pmi-deruzh] => (item=nginx)
+
+TASK [Check Nginx HTTP response on port 80 in the guest] ***********************
+ok: [pr13-pmi-deruzh]
+
+TASK [Read boot ID before optional reboot] *************************************
+ok: [pr13-pmi-deruzh]
+
+TASK [Reboot the VM for the startup test] **************************************
+changed: [pr13-pmi-deruzh]
+
+TASK [Read boot ID after reboot] ***********************************************
+ok: [pr13-pmi-deruzh]
+
+TASK [Prove that the VM rebooted] **********************************************
+ok: [pr13-pmi-deruzh] => {
+    "changed": false,
+    "msg": "Boot ID: 600a5c9a-ea27-40ff-b233-fb9b72678f3b -> a7c49ce7-29ec-487a-ae3b-e67f7493cc9e"
+}
+
+TASK [Check service autostart and state] ***************************************
+ok: [pr13-pmi-deruzh] => (item=['is-enabled', 'status-web'])
+ok: [pr13-pmi-deruzh] => (item=['is-enabled', 'nginx'])
+ok: [pr13-pmi-deruzh] => (item=['is-active', 'status-web'])
+ok: [pr13-pmi-deruzh] => (item=['is-active', 'nginx'])
+
+TASK [Show service states] *****************************************************
+ok: [pr13-pmi-deruzh] => (item=is-enabled status-web) => {
+    "msg": "is-enabled status-web: enabled"
+}
+ok: [pr13-pmi-deruzh] => (item=is-enabled nginx) => {
+    "msg": "is-enabled nginx: enabled"
+}
+ok: [pr13-pmi-deruzh] => (item=is-active status-web) => {
+    "msg": "is-active status-web: active"
+}
+ok: [pr13-pmi-deruzh] => (item=is-active nginx) => {
+    "msg": "is-active nginx: active"
+}
+
+TASK [Check the published page from Ubuntu host] *******************************
+ok: [pr13-pmi-deruzh -> localhost]
+
+TASK [Display the HTTP result] *************************************************
+ok: [pr13-pmi-deruzh] => {
+    "msg": [
+        "HTTP 200",
+        "<!doctype html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Lab 13</title></head>\n<body>\n  <h1>Flask + Nginx</h1>\n  <p>Dmitrii Deruzhinskii, group pmi</p>\n  <p>Image: pr13-pmi-deruzh</p>\n</body>\n</html>"
+    ]
+}
+
+PLAY RECAP *********************************************************************
+localhost                  : ok=12   changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+pr13-pmi-deruzh            : ok=14   changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+

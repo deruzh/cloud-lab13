@@ -1,0 +1,82 @@
+---
+- name: Install Python, Flask, Gunicorn and Nginx
+  ansible.builtin.apt:
+    name:
+      - python3
+      - python3-flask
+      - gunicorn
+      - nginx
+    state: present
+    update_cache: true
+    lock_timeout: 180
+    policy_rc_d: 101
+
+- name: Create the application directory
+  ansible.builtin.file:
+    path: /opt/status-web
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Copy Flask application
+  ansible.builtin.copy:
+    src: app.py
+    dest: /opt/status-web/app.py
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Install the systemd unit
+  ansible.builtin.copy:
+    src: status-web.service
+    dest: /etc/systemd/system/status-web.service
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Install Nginx reverse proxy configuration
+  ansible.builtin.copy:
+    src: status-web.nginx
+    dest: /etc/nginx/sites-available/status-web
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Enable the site configuration
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/status-web
+    dest: /etc/nginx/sites-enabled/status-web
+    state: link
+
+- name: Remove the default Nginx site link
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+
+- name: Check Flask imports
+  ansible.builtin.command: python3 -c 'from app import app; assert app.test_client().get("/").status_code == 200'
+  args:
+    chdir: /opt/status-web
+  changed_when: false
+
+- name: Validate Nginx configuration
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Leave service activation to the deployment playbook
+  ansible.builtin.systemd:
+    name: '{{ item }}'
+    enabled: false
+    state: stopped
+    daemon_reload: true
+  loop:
+    - status-web
+    - nginx
+
+- name: Mark the custom image
+  ansible.builtin.copy:
+    content: |
+      pr13-pmi-deruzh: Dmitrii Deruzhinskii, pmi
+    dest: /etc/pr13-image-id
+    mode: '0644'

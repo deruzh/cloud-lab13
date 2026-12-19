@@ -1,0 +1,210 @@
+---
+- name: Create or reuse the QEMU virtual machine
+  hosts: local
+  gather_facts: false
+  tasks:
+    - name: Check that the Packer image exists
+      ansible.builtin.stat:
+        path: '{{ image_file }}'
+      register: image_stat
+
+    - name: Require the custom image
+      ansible.builtin.assert:
+        that: image_stat.stat.isreg | default(false)
+        fail_msg: Build the Packer image before deploying.
+
+    - name: Create private runtime directory
+      ansible.builtin.file:
+        path: '{{ runtime_dir }}'
+        mode: '0700'
+        state: directory
+
+    - name: Generate the instance SSH key
+      ansible.builtin.command:
+        argv: [ssh-keygen, -q, -t, ed25519, -N, '', -C, pr13-runtime, -f, '{{ runtime_dir }}/runtime-key']
+        creates: '{{ runtime_dir }}/runtime-key'
+      no_log: true
+
+    - name: Prepare NoCloud metadata
+      ansible.builtin.copy:
+        dest: '{{ runtime_dir }}/meta-data'
+        content: |
+          instance-id: {{ vm_name }}
+          local-hostname: {{ vm_name }}
+        mode: '0600'
+
+    - name: Prepare cloud-init user data
+      ansible.builtin.copy:
+        dest: '{{ runtime_dir }}/user-data'
+        content: |
+          #cloud-config
+          ssh_pwauth: false
+          ssh_authorized_keys:
+            - {{ lookup('ansible.builtin.file', runtime_dir + '/runtime-key.pub') }}
+        mode: '0600'
+      no_log: true
+
+    - name: Create the cloud-init disk
+      ansible.builtin.command:
+        argv: [cloud-localds, '{{ vm_seed }}', '{{ runtime_dir }}/user-data', '{{ runtime_dir }}/meta-data']
+        creates: '{{ vm_seed }}'
+
+    - name: Create the writable disk backed by the Packer image
+      ansible.builtin.command:
+        argv: [qemu-img, create, -f, qcow2, -F, qcow2, -b, '{{ image_file | realpath }}', '{{ vm_disk }}']
+        creates: '{{ vm_disk }}'
+
+    - name: Inspect the backing image
+      ansible.builtin.command:
+        argv: [qemu-img, info, -U, --output=json, '{{ vm_disk }}']
+      register: disk_info
+      changed_when: false
+
+    - name: Check the VM uses the expected Packer image
+      ansible.builtin.assert:
+        that: (disk_info.stdout | from_json)['full-backing-filename'] == (image_file | realpath)
+        fail_msg: The existing VM disk belongs to a different image.
+
+    - name: Check the recorded QEMU process
+      ansible.builtin.shell: |
+        if [ -s {{ vm_pidfile | quote }} ]; then
+          pid=$(cat {{ vm_pidfile | quote }})
+          if [ -r "/proc/$pid/cmdline" ] && tr '\0' '\n' < "/proc/$pid/cmdline" | grep -Fxq {{ vm_name | quote }}; then
+            echo "$pid"
+          fi
+        fi
+      register: running_vm
+      changed_when: false
+
+    - name: Start QEMU if the VM is not already running
+      ansible.builtin.command:
+        argv:
+          - qemu-system-x86_64
+          - -name
+          - '{{ vm_name }}'
+          - -accel
+          - kvm
+          - -cpu
+          - host
+          - -smp
+          - '2'
+          - -m
+          - '2048'
+          - -drive
+          - 'file={{ vm_disk }},if=virtio,format=qcow2'
+          - -drive
+          - 'file={{ vm_seed }},media=cdrom,format=raw,readonly=on'
+          - -netdev
+          - 'user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:{{ vm_http_port }}-:80'
+          - -device
+          - virtio-net-pci,netdev=net0
+          - -display
+          - none
+          - -serial
+          - 'file:{{ runtime_dir }}/serial.log'
+          - -pidfile
+          - '{{ vm_pidfile }}'
+          - -daemonize
+      when: running_vm.stdout == ''
+
+    - name: Show the running VM and its source image
+      ansible.builtin.debug:
+        msg:
+          - 'VM: {{ vm_name }} (PID {{ lookup("ansible.builtin.file", vm_pidfile) }})'
+          - 'Backing image: {{ (disk_info.stdout | from_json)["full-backing-filename"] }}'
+
+- name: Activate the application in the VM
+  hosts: application
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH connection
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+
+    - name: Wait for cloud-init
+      ansible.builtin.command: cloud-init status --wait
+      changed_when: false
+
+    - name: Read the custom image marker
+      ansible.builtin.command: cat /etc/pr13-image-id
+      register: image_marker
+      changed_when: false
+
+    - name: Confirm the custom image
+      ansible.builtin.assert:
+        that: "'pr13-pmi-deruzh' in image_marker.stdout"
+        success_msg: '{{ image_marker.stdout }}'
+
+    - name: Enable and start the application and Nginx
+      ansible.builtin.systemd:
+        name: '{{ item }}'
+        enabled: true
+        state: started
+      loop:
+        - status-web
+        - nginx
+
+    - name: Check Nginx HTTP response on port 80 in the guest
+      ansible.builtin.uri:
+        url: http://127.0.0.1/
+        return_content: true
+        status_code: 200
+      register: page
+      until: page.status | default(0) == 200 and 'Dmitrii Deruzhinskii' in (page.content | default(''))
+      retries: 15
+      delay: 2
+
+    - name: Read boot ID before optional reboot
+      ansible.builtin.command: cat /proc/sys/kernel/random/boot_id
+      register: before_boot
+      changed_when: false
+      when: verify_reboot | bool
+
+    - name: Reboot the VM for the startup test
+      ansible.builtin.reboot:
+        reboot_timeout: 300
+      when: verify_reboot | bool
+
+    - name: Read boot ID after reboot
+      ansible.builtin.command: cat /proc/sys/kernel/random/boot_id
+      register: after_boot
+      changed_when: false
+      when: verify_reboot | bool
+
+    - name: Prove that the VM rebooted
+      ansible.builtin.assert:
+        that: before_boot.stdout != after_boot.stdout
+        success_msg: 'Boot ID: {{ before_boot.stdout }} -> {{ after_boot.stdout }}'
+      when: verify_reboot | bool
+
+    - name: Check service autostart and state
+      ansible.builtin.command: 'systemctl {{ item.0 }} {{ item.1 }}'
+      loop: '{{ ["is-enabled", "is-active"] | product(["status-web", "nginx"]) | list }}'
+      register: service_state
+      changed_when: false
+
+    - name: Show service states
+      ansible.builtin.debug:
+        msg: '{{ item.item | join(" ") }}: {{ item.stdout }}'
+      loop: '{{ service_state.results }}'
+      loop_control:
+        label: '{{ item.item | join(" ") }}'
+
+    - name: Check the published page from Ubuntu host
+      ansible.builtin.uri:
+        url: 'http://127.0.0.1:{{ vm_http_port }}/'
+        return_content: true
+        status_code: 200
+      delegate_to: localhost
+      become: false
+      register: host_page
+      until: host_page.status | default(0) == 200 and 'Dmitrii Deruzhinskii' in (host_page.content | default(''))
+      retries: 15
+      delay: 2
+
+    - name: Display the HTTP result
+      ansible.builtin.debug:
+        msg:
+          - 'HTTP {{ host_page.status }}'
+          - '{{ host_page.content | trim }}'

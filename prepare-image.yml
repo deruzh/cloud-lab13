@@ -1,0 +1,13 @@
+---
+- name: Prepare the Flask and Nginx image
+  hosts: all
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - name: Wait for Ubuntu cloud-init
+      ansible.builtin.raw: cloud-init status --wait
+      changed_when: false
+    - name: Gather system facts
+      ansible.builtin.setup:
+  roles:
+    - web_image

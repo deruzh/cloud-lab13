@@ -1,0 +1,113 @@
+$ packer build -force -color=false -var base_image=/tmp/cloud-lab13/ubuntu-noble.img -var base_checksum=sha256:8b30889c4dd7210ebb9a875fb57ea0a678064afcbeea2c73fc921352dacf8757 .
+==> qemu.flask: Retrieving ISO
+==> qemu.flask: Trying /tmp/cloud-lab13/ubuntu-noble.img
+==> qemu.flask: Trying /tmp/cloud-lab13/ubuntu-noble.img?checksum=sha256%3A8b30889c4dd7210ebb9a875fb57ea0a678064afcbeea2c73fc921352dacf8757
+==> qemu.flask: /tmp/cloud-lab13/ubuntu-noble.img?checksum=sha256%3A8b30889c4dd7210ebb9a875fb57ea0a678064afcbeea2c73fc921352dacf8757 => /tmp/cloud-lab13/ubuntu-noble.img
+==> qemu.flask: Deleting previous output directory...
+==> qemu.flask: Creating CD disk...
+==> qemu.flask: xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+==> qemu.flask: Drive current: -outdev 'stdio:/tmp/packer3946451446.iso'
+==> qemu.flask: Media current: stdio file, overwriteable
+==> qemu.flask: Media status : is blank
+==> qemu.flask: Media summary: 0 sessions, 0 data blocks, 0 data,  895g free
+==> qemu.flask: xorriso : WARNING : -volid text does not comply to ISO 9660 / ECMA 119 rules
+==> qemu.flask: Added to ISO image: directory '/'='/tmp/packer_to_cdrom1092106162'
+==> qemu.flask: xorriso : UPDATE :       2 files added in 1 seconds
+==> qemu.flask: xorriso : UPDATE :       2 files added in 1 seconds
+==> qemu.flask: ISO image produced: 185 sectors
+==> qemu.flask: Written to medium : 185 sectors at LBA 0
+==> qemu.flask: Writing to 'stdio:/tmp/packer3946451446.iso' completed successfully.
+==> qemu.flask: Done copying paths from CD_dirs
+==> qemu.flask: Copying hard drive...
+==> qemu.flask: Resizing hard drive...
+==> qemu.flask: Found port for communicator (SSH, WinRM, etc): 4378.
+==> qemu.flask: Using existing SSH private key
+==> qemu.flask: Looking for available port between 5900 and 6000 on 127.0.0.1
+==> qemu.flask: Starting VM, booting disk image
+==> qemu.flask: The VM will be run headless, without a GUI. If you want to
+==> qemu.flask: view the screen of the VM, connect via VNC without a password to
+==> qemu.flask: vnc://127.0.0.1:5989
+==> qemu.flask: Waiting 10s for boot...
+==> qemu.flask: Connecting to VM via VNC (127.0.0.1:5989)
+==> qemu.flask: Typing the boot commands over VNC...
+==> qemu.flask: Not using a NetBridge -- skipping StepWaitGuestAddress
+==> qemu.flask: Using SSH communicator to connect: 127.0.0.1
+==> qemu.flask: Waiting for SSH to become available...
+==> qemu.flask: Connected to SSH!
+==> qemu.flask: Provisioning with Ansible...
+==> qemu.flask: Not using Proxy adapter for Ansible run:
+==> qemu.flask: 	Using ssh keys from Packer communicator...
+==> qemu.flask: Executing Ansible: ansible-playbook -e packer_build_name="flask" -e packer_builder_type=qemu -e packer_http_addr=10.0.2.2:0 --ssh-extra-args '-o IdentitiesOnly=yes' --extra-vars ansible_python_interpreter=/usr/bin/python3 -e ansible_ssh_private_key_file=.runtime/build-key -i /tmp/packer-provisioner-ansible1832905783 /home/mitar/study/cloud/lab-13/prepare-image.yml
+==> qemu.flask:
+==> qemu.flask: PLAY [Prepare the Flask and Nginx image] ***************************************
+==> qemu.flask:
+==> qemu.flask: TASK [Wait for Ubuntu cloud-init] **********************************************
+==> qemu.flask: ok: [default]
+==> qemu.flask:
+==> qemu.flask: TASK [Gather system facts] *****************************************************
+==> qemu.flask: ok: [default]
+==> qemu.flask:
+==> qemu.flask: TASK [web_image : Install Python, Flask, Gunicorn and Nginx] *******************
+==> qemu.flask: changed: [default]
+==> qemu.flask:
+==> qemu.flask: TASK [web_image : Create the application directory] ****************************
+==> qemu.flask: changed: [default]
+==> qemu.flask:
+==> qemu.flask: TASK [web_image : Copy Flask application] **************************************
+==> qemu.flask: changed: [default]
+==> qemu.flask:
+==> qemu.flask: TASK [web_image : Install the systemd unit] ************************************
+==> qemu.flask: changed: [default]
+==> qemu.flask:
+==> qemu.flask: TASK [web_image : Install Nginx reverse proxy configuration] *******************
+==> qemu.flask: changed: [default]
+==> qemu.flask:
+==> qemu.flask: TASK [web_image : Enable the site configuration] *******************************
+==> qemu.flask: changed: [default]
+==> qemu.flask:
+==> qemu.flask: TASK [web_image : Remove the default Nginx site link] **************************
+==> qemu.flask: changed: [default]
+==> qemu.flask:
+==> qemu.flask: TASK [web_image : Check Flask imports] *****************************************
+==> qemu.flask: ok: [default]
+==> qemu.flask:
+==> qemu.flask: TASK [web_image : Validate Nginx configuration] ********************************
+==> qemu.flask: ok: [default]
+==> qemu.flask:
+==> qemu.flask: TASK [web_image : Leave service activation to the deployment playbook] *********
+==> qemu.flask: ok: [default] => (item=status-web)
+==> qemu.flask: changed: [default] => (item=nginx)
+==> qemu.flask:
+==> qemu.flask: TASK [web_image : Mark the custom image] ***************************************
+==> qemu.flask: changed: [default]
+==> qemu.flask:
+==> qemu.flask: PLAY RECAP *********************************************************************
+==> qemu.flask: default                    : ok=13   changed=9    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+==> qemu.flask:
+==> qemu.flask: Gracefully halting virtual machine...
+==> qemu.flask: Converting hard drive...
+Build 'qemu.flask' finished after 41 seconds 285 milliseconds.
+
+==> Wait completed after 41 seconds 285 milliseconds
+
+==> Builds finished. The artifacts of successful builds are:
+--> qemu.flask: VM files in directory: output
+
+$ qemu-img info output/pr13-pmi-deruzh.qcow2
+image: output/pr13-pmi-deruzh.qcow2
+file format: qcow2
+virtual size: 8 GiB (8589934592 bytes)
+disk size: 2.1 GiB
+cluster_size: 65536
+Format specific information:
+    compat: 1.1
+    compression type: zlib
+    lazy refcounts: false
+    refcount bits: 16
+    corrupt: false
+    extended l2: false
+Child node '/file':
+    filename: output/pr13-pmi-deruzh.qcow2
+    protocol type: file
+    file length: 2.1 GiB (2255749120 bytes)
+    disk size: 2.1 GiB

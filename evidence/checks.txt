@@ -1,0 +1,29 @@
+$ ssh -i .runtime/runtime-key -p 2222 ubuntu@127.0.0.1 ...
+pr13-pmi-deruzh
+pr13-pmi-deruzh: Dmitrii Deruzhinskii, pmi
+LISTEN 0      511          0.0.0.0:80        0.0.0.0:*    users:(("nginx",pid=735,fd=5),("nginx",pid=734,fd=5),("nginx",pid=733,fd=5))         
+LISTEN 0      2048       127.0.0.1:8000      0.0.0.0:*    users:(("gunicorn",pid=815,fd=5),("gunicorn",pid=813,fd=5),("gunicorn",pid=679,fd=5))
+LISTEN 0      511             [::]:80           [::]:*    users:(("nginx",pid=735,fd=6),("nginx",pid=734,fd=6),("nginx",pid=733,fd=6))         
+enabled
+enabled
+active
+active
+HTTP/1.1 200 OK
+Server: nginx/1.24.0 (Ubuntu)
+Date: Sat, 19 Dec 2026 19:26:40 GMT
+Content-Type: application/json
+Content-Length: 16
+Connection: keep-alive
+
+{"status":"ok"}
+
+$ ssh -i .runtime/build-key -o IdentitiesOnly=yes -p 2222 ubuntu@127.0.0.1 true
+ubuntu@127.0.0.1: Permission denied (publickey).
+Build SSH key rejected
+
+$ ps -p $(cat .runtime/vm.pid) -o pid,comm
+    PID COMMAND
+  12129 qemu-system-x86
+
+$ sha256sum output/pr13-pmi-deruzh.qcow2
+3e9492ed41bc89c2a73460799594513257003f7c9efa7e0852c65f5277487302  output/pr13-pmi-deruzh.qcow2

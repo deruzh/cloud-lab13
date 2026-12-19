@@ -1,0 +1,7 @@
+$ packer version
+Packer v1.16.3
+$ packer init .
+Installed plugin github.com/hashicorp/qemu v1.1.8 in "/tmp/cloud-lab13/plugins/github.com/hashicorp/qemu/packer-plugin-qemu_v1.1.8_x5.0_linux_amd64"
+Installed plugin github.com/hashicorp/ansible v1.1.6 in "/tmp/cloud-lab13/plugins/github.com/hashicorp/ansible/packer-plugin-ansible_v1.1.6_x5.0_linux_amd64"
+$ packer validate -var base_image=/tmp/cloud-lab13/ubuntu-noble.img -var base_checksum=sha256:8b30889c4dd7210ebb9a875fb57ea0a678064afcbeea2c73fc921352dacf8757 .
+The configuration is valid.

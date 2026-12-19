@@ -1,0 +1,8 @@
+.runtime/
+output/
+packer_cache/
+*.qcow2
+*.img
+*.iso
+*.retry
+__pycache__/
